@@ -1,0 +1,286 @@
+﻿<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>滷香饌 - 線上點餐</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        body {
+            font-family: 'Noto Sans TC', sans-serif;
+            padding-bottom: 80px;
+        }
+
+        .category-header {
+            position: sticky;
+            top: 0;
+            background: white;
+            z-index: 10;
+            padding: 10px 0;
+            border-bottom: 1px solid #eee;
+        }
+    </style>
+</head>
+<body class="bg-gray-50">
+
+    <header class="bg-amber-800 text-white p-4 shadow-md">
+        <h1 class="text-2xl font-bold">滷香饌</h1>
+        <p class="text-sm mt-1">📍 桃園市八德區興豐路645號</p>
+        <p class="text-sm">🕒 17:30 - 23:30 (週日公休)</p>
+        <p class="text-sm">📞 0966-083-286</p>
+    </header>
+
+    <div id="menu-container" class="p-4 max-w-md mx-auto">
+    </div>
+
+    <div class="fixed bottom-0 left-0 w-full bg-white shadow-[0_-4px_6px_-1px_rgba(0,0,0,0.1)] p-4 flex justify-between items-center max-w-md mx-auto right-0 border-t border-gray-200">
+        <div>
+            <p class="text-gray-600 text-sm">總計</p>
+            <p class="text-2xl font-bold text-amber-600" id="total-price">NT$0</p>
+        </div>
+        <button onclick="showOrderSummary()" class="bg-amber-800 hover:bg-amber-900 text-white font-bold py-2 px-6 rounded-full shadow-lg transition transform active:scale-95">
+            查看訂單 (<span id="total-count">0</span>)
+        </button>
+    </div>
+
+    <div id="order-modal" class="fixed inset-0 bg-black bg-opacity-50 hidden flex items-center justify-center z-50 p-4">
+        <div class="bg-white rounded-lg w-full max-w-sm p-6 shadow-xl relative">
+            <h2 class="text-xl font-bold mb-4 border-b pb-2">您的點餐清單</h2>
+            <div id="order-list" class="max-h-60 overflow-y-auto mb-4 text-sm text-gray-700">
+            </div>
+            <div class="flex justify-between font-bold text-lg mb-4 text-amber-700">
+                <span>總金額：</span>
+                <span id="modal-total">NT$0</span>
+            </div>
+            <div class="grid grid-cols-2 gap-3">
+                <button onclick="closeModal()" class="bg-gray-200 text-gray-700 py-2 rounded-lg font-medium">再看看</button>
+                <button onclick="submitOrder()" class="bg-green-600 text-white py-2 rounded-lg font-bold">確認結帳 (複製清單)</button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // ---------------------------------------------------------
+        // 1. 這是完整的菜單資料 (Data)
+        // ---------------------------------------------------------
+        const menuData = [
+        {
+        category: "闆娘推薦",
+        items: [
+        { id: 101, name: "豬大腸", price: 50, unit: "份" },
+        { id: 102, name: "豬頭皮", price: 50, unit: "份" },
+        { id: 103, name: "豬耳朵", price: 50, unit: "份" },
+        { id: 104, name: "豬腱肉", price: 50, unit: "份" },
+        { id: 105, name: "豬心", price: 50, unit: "份" },
+        { id: 106, name: "豬皮", price: 20, unit: "份" },
+        { id: 107, name: "鴨頭", price: 55, unit: "個" },
+        { id: 108, name: "鴨腸", price: 50, unit: "份" },
+        { id: 109, name: "鴨翅", price: 35, unit: "個" },
+        { id: 110, name: "鴨胗", price: 30, unit: "個" },
+        { id: 111, name: "雞翅", price: 25, unit: "個" },
+        { id: 112, name: "雞心", price: 25, unit: "份" },
+        { id: 113, name: "七里香", price: 30, unit: "份" },
+        { id: 114, name: "雞胗", price: 25, unit: "份" },
+        { id: 115, name: "雞肝", price: 25, unit: "2個" },
+        { id: 116, name: "雞腳", price: 25, unit: "3支" },
+        { id: 117, name: "雞脖", price: 25, unit: "2個" }
+        ]
+        },
+        {
+        category: "嚴選小菜 / 丸子類",
+        items: [
+        { id: 201, name: "素肚", price: 35, unit: "份" },
+        { id: 202, name: "豆雞", price: 25, unit: "份" },
+        { id: 203, name: "大豆干", price: 25, unit: "份" },
+        { id: 204, name: "花干", price: 25, unit: "份" },
+        { id: 205, name: "大豆皮", price: 25, unit: "份" },
+        { id: 206, name: "小豆干", price: 10, unit: "2個" },
+        { id: 207, name: "炸豆皮包", price: 25, unit: "個" },
+        { id: 208, name: "素雞", price: 20, unit: "個" },
+        { id: 209, name: "甜不辣", price: 25, unit: "3個" },
+        { id: 210, name: "米血糕", price: 20, unit: "個" },
+        { id: 211, name: "百頁豆腐", price: 30, unit: "個" },
+        { id: 212, name: "素腰花", price: 20, unit: "份" },
+        { id: 213, name: "黑輪", price: 10, unit: "個" },
+        { id: 214, name: "糯米腸", price: 25, unit: "個" },
+        { id: 215, name: "芋糕", price: 20, unit: "個" },
+        { id: 216, name: "水晶餃", price: 25, unit: "3個" },
+        { id: 217, name: "海帶", price: 25, unit: "2個" },
+        { id: 218, name: "香魚捲", price: 25, unit: "個" },
+        { id: 219, name: "小香腸", price: 20, unit: "份" },
+        { id: 220, name: "花枝丸", price: 25, unit: "3個" },
+        { id: 221, name: "貢丸", price: 30, unit: "3個" },
+        { id: 222, name: "香菇貢丸", price: 30, unit: "3個" },
+        { id: 223, name: "魚餃", price: 25, unit: "3個" },
+        { id: 224, name: "蟹肉棒", price: 25, unit: "3個" },
+        { id: 225, name: "魚卵沙拉球", price: 25, unit: "2個" },
+        { id: 226, name: "魚包蛋", price: 25, unit: "2個" },
+        { id: 227, name: "鳥蛋", price: 25, unit: "5個" },
+        { id: 228, name: "三角豆腐", price: 25, unit: "4個" },
+        { id: 229, name: "蒟蒻", price: 25, unit: "5個" },
+        { id: 230, name: "鴨血", price: 20, unit: "個" },
+        { id: 231, name: "油豆腐", price: 15, unit: "個" }
+        ]
+        },
+        {
+        category: "蔬菜類",
+        items: [
+        { id: 301, name: "蘿蔔", price: 20, unit: "個" },
+        { id: 302, name: "小黃瓜", price: 25, unit: "個" },
+        { id: 303, name: "花椰菜", price: 35, unit: "份" },
+        { id: 304, name: "香菇", price: 35, unit: "份" },
+        { id: 305, name: "玉米筍", price: 40, unit: "份" },
+        { id: 306, name: "高麗菜", price: 35, unit: "份" },
+        { id: 307, name: "大陸妹", price: 35, unit: "份" },
+        { id: 308, name: "空心菜", price: 35, unit: "份" },
+        { id: 309, name: "地瓜葉", price: 35, unit: "份" },
+        { id: 310, name: "水蓮", price: 35, unit: "份" },
+        { id: 311, name: "四季豆", price: 35, unit: "份" },
+        { id: 312, name: "豆芽菜", price: 30, unit: "份" },
+        { id: 313, name: "木耳", price: 35, unit: "份" },
+        { id: 314, name: "杏鮑菇", price: 35, unit: "份" }
+        ]
+        },
+        {
+        category: "主食 / 麵類",
+        items: [
+        { id: 401, name: "王子麵", price: 20, unit: "份" },
+        { id: 402, name: "科學麵", price: 20, unit: "份" },
+        { id: 403, name: "寬冬粉", price: 20, unit: "份" },
+        { id: 404, name: "冬粉", price: 20, unit: "份" },
+        { id: 405, name: "蔬菜麵", price: 25, unit: "份" },
+        { id: 406, name: "意麵", price: 25, unit: "份" },
+        { id: 407, name: "蒸煮麵", price: 30, unit: "份" },
+        { id: 408, name: "烏龍麵", price: 25, unit: "份" }
+        ]
+        }
+        ];
+
+        let cart = {}; // 儲存購物車內容 { id: quantity }
+
+        // ---------------------------------------------------------
+        // 2. 負責把菜單顯示在畫面上的程式 (Render Logic)
+        // ---------------------------------------------------------
+        function renderMenu() {
+        const container = document.getElementById('menu-container');
+        let html = '';
+
+        menuData.forEach(cat => {
+        html += `<h3 class="category-header text-lg font-bold text-amber-800 mt-2 mb-2">${cat.category}</h3>`;
+        html += `<div class="space-y-3">`;
+        cat.items.forEach(item => {
+        html += `
+        <div class="flex justify-between items-center bg-white p-3 rounded-lg shadow-sm border border-gray-100">
+        <div>
+        <h4 class="font-medium text-gray-800">${item.name}</h4>
+        <p class="text-gray-500 text-sm">$${item.price} / ${item.unit}</p>
+        </div>
+        <div class="flex items-center space-x-3">
+        <button onclick="updateCart(${item.id}, -1)" class="w-8 h-8 rounded-full bg-gray-200 text-gray-600 flex items-center justify-center font-bold text-lg active:bg-gray-300">-</button>
+        <span id="qty-${item.id}" class="w-4 text-center font-medium">0</span>
+        <button onclick="updateCart(${item.id}, 1)" class="w-8 h-8 rounded-full bg-amber-100 text-amber-800 flex items-center justify-center font-bold text-lg active:bg-amber-200">+</button>
+        </div>
+        </div>
+        `;
+        });
+        html += `</div>`;
+        });
+        container.innerHTML = html;
+        }
+
+        // ---------------------------------------------------------
+        // 3. 負責更新購物車、計算價錢的程式 (Logic)
+        // ---------------------------------------------------------
+        function updateCart(itemId, change) {
+        if (!cart[itemId]) cart[itemId] = 0;
+        cart[itemId] += change;
+        if (cart[itemId] < 0) cart[itemId] = 0;
+
+        // 更新畫面上該品項的數量
+        document.getElementById(`qty-${itemId}`).innerText = cart[itemId];
+        calculateTotal();
+        }
+
+        function calculateTotal() {
+        let total = 0;
+        let count = 0;
+
+        menuData.forEach(cat => {
+        cat.items.forEach(item => {
+        const qty = cart[item.id] || 0;
+        if (qty > 0) {
+        total += item.price * qty;
+        count += qty;
+        }
+        });
+        });
+
+        document.getElementById('total-price').innerText = `NT$${total}`;
+        document.getElementById('total-count').innerText = count;
+        }
+
+        // 4. 顯示訂單視窗
+        function showOrderSummary() {
+        const list = document.getElementById('order-list');
+        let html = '';
+        let total = 0;
+        let hasItem = false;
+
+        menuData.forEach(cat => {
+        cat.items.forEach(item => {
+        const qty = cart[item.id] || 0;
+        if (qty > 0) {
+        hasItem = true;
+        const subtotal = item.price * qty;
+        total += subtotal;
+        html += `
+        <div class="flex justify-between mb-2">
+        <span>${item.name} x ${qty}</span>
+        <span>$${subtotal}</span>
+        </div>
+        `;
+        }
+        });
+        });
+
+        if (!hasItem) {
+        alert("還沒點餐喔！");
+        return;
+        }
+
+        list.innerHTML = html;
+        document.getElementById('modal-total').innerText = `NT$${total}`;
+        document.getElementById('order-modal').classList.remove('hidden');
+        }
+
+        function closeModal() {
+        document.getElementById('order-modal').classList.add('hidden');
+        }
+
+        // 5. 結帳送出 (產生文字)
+        function submitOrder() {
+        let message = "老闆我要點餐：\n";
+        let total = 0;
+
+        menuData.forEach(cat => {
+        cat.items.forEach(item => {
+        const qty = cart[item.id] || 0;
+        if (qty > 0) {
+        message += `${item.name} x ${qty}\n`;
+        total += item.price * qty;
+        }
+        });
+        });
+        message += `----------------\n總金額：$${total}`;
+
+        // 複製到剪貼簿
+        navigator.clipboard.writeText(message).then(() => {
+        alert("點餐內容已複製！請傳給老闆");
+        });
+        }
+
+        // 程式一開始執行的地方
+        renderMenu();
+    </script>
+</body>
+</html>
